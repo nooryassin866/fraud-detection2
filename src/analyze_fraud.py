@@ -38,13 +38,20 @@ def summarize_results(scored: pd.DataFrame, chargebacks: pd.DataFrame) -> pd.Dat
         .sort_values("risk_label")
     )
 
-    known_fraud = scored.merge(chargebacks[["transaction_id"]], on="transaction_id", how="left", indicator=True)
+    known_fraud = scored.merge(
+        chargebacks[["transaction_id", "loss_amount_usd"]],
+        on="transaction_id",
+        how="left",
+        indicator=True,
+    )
     known_fraud["is_chargeback"] = (known_fraud["_merge"] == "both").astype(int)
+    known_fraud["loss_amount_usd"] = known_fraud["loss_amount_usd"].fillna(0)
 
     fraud_by_label = (
         known_fraud.groupby("risk_label", as_index=False)
         .agg(
-            chargebacks=("is_chargeback", "sum")
+            chargebacks=("is_chargeback", "sum"),
+            fraud_loss_usd=("loss_amount_usd", "sum"),
         )
     )
 
